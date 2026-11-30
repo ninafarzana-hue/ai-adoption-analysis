@@ -10,7 +10,7 @@ How widely are businesses adopting artificial intelligence, and what do national
 
 My experience introducing an AI transcription tool at Apple prompted my interest in how adoption varies beyond an individual workplace. I included a retail comparison to connect the analysis to a sector I know through my work.
 
-The completed analysis describes adoption patterns. It does not measure commercial returns or establish an effect on productivity.
+The project also includes an exploratory comparison of overall AI adoption and labour productivity in 2024, joining two OECD datasets by country code and year. It does not measure commercial returns or establish that AI causes productivity differences.
 
 ## Questions
 
@@ -18,6 +18,7 @@ The completed analysis describes adoption patterns. It does not measure commerci
 2. Where did overall adoption increase most between 2024 and 2025?
 3. Which available industry had the highest adoption in each country?
 4. How did retail adoption compare across countries and with their overall figures?
+5. Do countries with higher AI adoption also have higher GDP per hour worked in 2024?
 
 ## Data and tools
 
@@ -33,6 +34,24 @@ The completed analysis describes adoption patterns. It does not measure commerci
 | Visualisation | Tableau Public |
 
 The source CSV has 34 columns. Each observation is identified in this extract by country, industry and year; the measure, unit, size class and frequency were checked for consistency. The extract contains an overall category alongside industry categories, so the 160 observations are not 160 businesses.
+
+### Productivity extension
+
+The additional source is the OECD Productivity database (`DSD_PDB@DF_PDB`, version 2.0), downloaded on 27 November 2026. It contains five observations, one per selected country in 2024.
+
+| Field | Selected scope |
+|---|---|
+| Measure | GDP per hour worked (`GDPHRS`) |
+| Activity | Total – all activities (`_T`) |
+| Unit | US dollars per hour, PPP converted (`USD_PPP_H`) |
+| Price base | Current prices (`V`) |
+| Transformation | Non transformed data (`N`) |
+| Conversion | PPP converted (`PPP`) |
+| Frequency | Annual (`A`) |
+| Unit multiplier | Units (`0`) |
+| Observation status | Normal value (`A`) for all five rows |
+
+Purchasing power parity (PPP) adjusts for price differences between countries. This comparison uses productivity levels within 2024; it does not measure real productivity growth. AI adoption covers enterprises with 10+ employees in the source activities, while GDP per hour worked covers the total economy. The datasets therefore provide country-level context with different population coverage.
 
 ## Preparation and validation
 
@@ -52,6 +71,8 @@ The absent combinations were Denmark real estate in 2025; Finland wholesale trad
 
 I then created `dbo.vw_AI_Adoption_Clean` to trim surrounding spaces, convert years to integers and adoption values to decimals, and retain identifying fields and the primary observation status. All 160 rows were retained. The original metadata remains available in the raw table.
 
+For productivity, I imported the original 34-column CSV into `dbo.Productivity_Raw`, checked for missing or invalid country codes, years and values, checked for duplicate country–year observations, and confirmed the measure and scope codes. These checks found no invalid records or duplicates. I created `dbo.vw_Productivity_Clean`, converting years to integers and productivity values to `DECIMAL(28,16)`.
+
 ## Analysis approach
 
 - Used the published overall category (`_T`) for national comparisons rather than taking an unweighted average of industry percentages.
@@ -60,6 +81,8 @@ I then created `dbo.vw_AI_Adoption_Clean` to trim surrounding spaces, convert ye
 - Used a correlated subquery with `MAX` to identify each country's highest-adoption available industry, retaining ties if present.
 - Filtered retail using industry code `G47`, excluding motor vehicles and motorcycles.
 - Exported query results to CSV and built a Tableau dashboard comparing overall versus retail adoption in 2025 and overall adoption in 2024 versus 2025.
+
+The productivity extension uses an `INNER JOIN` on country code and year, filtering AI adoption to the published overall category and productivity to total-economy GDP per hour worked in PPP-adjusted US dollars at current prices. The join returned five matched observations for 2024. The displayed export rounds both measures to two decimal places and supplies a labelled Tableau scatter plot.
 
 ## Findings
 
@@ -99,6 +122,20 @@ Information and communication had the highest adoption among the available indus
 
 Denmark also led retail adoption. Sweden and Germany had similar retail rates despite a wider difference in their overall rates. Overall includes retail, so this comparison is with the published national total, not exclusively with non-retail businesses.
 
+### 4. AI adoption and productivity rankings differed in 2024
+
+| Country | Overall AI adoption, 2024 | GDP per hour worked, US$ PPP, current prices |
+|---|---:|---:|
+| Denmark | 27.58% | 112.36 |
+| Sweden | 25.09% | 97.29 |
+| Finland | 24.37% | 88.71 |
+| Germany | 19.75% | 99.92 |
+| France | 9.91% | 93.12 |
+
+Denmark led both measures. However, Germany had lower AI adoption than Sweden and Finland while recording higher GDP per hour worked. Finland had the third-highest AI adoption and the lowest productivity level among these five countries. The rankings therefore did not consistently align.
+
+This is a descriptive comparison of five selected countries in one year. No correlation coefficient, regression or significance test was calculated. It cannot identify AI's effect on productivity or establish whether AI-using businesses are more productive. Industry composition, capital, skills and other differences could help explain country-level productivity; these were not controlled for.
+
 ## Interpretation
 
 The findings support using country and industry benchmarks together when assessing AI adoption. A national headline alone can conceal substantial sector differences. For a retail business, sector comparisons provide more relevant context than an overall figure alone.
@@ -117,9 +154,26 @@ Lower adoption does not by itself establish an investment opportunity or a need 
 - Results are descriptive. They do not establish causation or statistical significance; uncertainty estimates were not analysed.
 - The cleaned view retains the primary status fields, while additional source metadata remains in the raw table. A further review of secondary flags and methodological metadata would strengthen the analysis.
 
+- The productivity comparison contains only five country-level observations for a single year, with different population coverage between datasets. It cannot support firm-level conclusions or explain productivity changes over time.
+
 ## Skills demonstrated
 
-CSV import; raw-data preservation; SQL data profiling; `TRIM`, `NULLIF`, `TRY_CAST` and `CAST`; `GROUP BY` and `HAVING`; missing-combination checks using `CROSS JOIN` and `NOT EXISTS`; views; self-joins; correlated subqueries; percentage-point calculations; and Tableau chart and dashboard construction.
+CSV import; raw-data preservation; SQL data profiling; `TRIM`, `NULLIF`, `TRY_CAST` and `CAST`; `GROUP BY` and `HAVING`; missing-combination checks using `CROSS JOIN` and `NOT EXISTS`; views; joins between independently sourced datasets on country and year; self-joins; correlated subqueries; percentage-point calculations; and Tableau chart, scatter plot and dashboard construction.
+
+## Repository files
+
+| File | Purpose |
+|---|---|
+| `01_setup_and_cleaning.sql` | AI raw-table setup, import, validation and cleaned view |
+| `02_analysis.sql` | AI adoption comparisons and export queries |
+| `03_productivity.sql` | Productivity setup, import, validation, cleaned view and country–year join |
+| Original OECD AI CSV | Preserved source extract, 160 observations |
+| `OECD_productivity_2024.csv` | Preserved productivity extract, five observations |
+| `AI adoption overall 2024 2025.csv` | Tableau export for the year comparison |
+| `AI_adoption_overall_vs_retail_2025.csv` | Tableau export for overall versus retail |
+| `AI_adoption_vs_productivity_2024.csv` | Joined five-country export for the scatter plot |
+
+The Tableau workbook includes an **AI vs Productivity** worksheet alongside the existing adoption dashboard.
 
 ## Reproducing the workflow
 
@@ -128,10 +182,12 @@ CSV import; raw-data preservation; SQL data profiling; `TRIM`, `NULLIF`, `TRY_CA
 3. Run the import once against an empty raw table to avoid appending duplicate observations.
 4. Run the validation queries, review exceptions and create the cleaned view.
 5. Run the analysis and export queries.
-6. Connect the exported CSVs to Tableau and reproduce the two dashboard comparisons.
+6. Run `03_productivity.sql` in sections: create the productivity raw table, import its CSV once, validate it, create the cleaned view and join to overall AI adoption for 2024.
+7. Export the five joined rows as `AI_adoption_vs_productivity_2024.csv`.
+8. Connect the exported CSVs to Tableau, reproduce the two adoption comparisons and create the productivity scatter plot. Create extracts for new data sources before publishing to Tableau Public.
 
 The SQL scripts and original CSV should accompany this README in the portfolio repository; this README alone does not recreate the database. Container names and file paths in import commands must match the local environment.
 
 ## Further development
 
-Review OECD methodological notes and secondary flags, then consider adding compatible productivity data. Any extension would require matching definitions, country and year coverage, and treating any association as exploratory rather than evidence of AI's causal impact.
+Review OECD methodological notes and secondary flags; consider expanding the matched country sample and adding comparable years or industry-level productivity data where coverage permits. Further work should distinguish productivity levels from growth, account for differences in population coverage, and treat associations as exploratory rather than evidence of AI's causal impact.
